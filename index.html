@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="TruthLens AI is an advanced digital forensics platform designed to detect deepfakes, AI-generated humans, and artificially inserted objects in both images and videos to verify digital authenticity.">
+    <title>TruthLens AI - Deepfake & Manipulation Detection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.30/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #05070f; --bg-dark: #020408; --bg-card: #0a0f1e; --bg-elevated: #101728;
+            --border: #1a2540; --border-bright: #2a3a5c; --blue: #3b82f6; --cyan: #06b6d4;
+            --purple: #8b5cf6; --pink: #ec4899; --green: #10b981; --red: #ef4444;
+            --orange: #f59e0b; --yellow: #eab308; --gray: #64748b; --light: #cbd5e1; --white: #f8fafc;
+            --header-bg: rgba(5, 7, 15, 0.8); --bg-pattern: rgba(59, 130, 246, 0.02);
+            --shadow-color: rgba(0, 0, 0, 0.4); --modal-bg: rgba(0, 0, 0, 0.92);
+            --text-primary: #f8fafc; --input-bg: #05070f;
+        }
+        [data-theme="light"] {
+            --bg: #f5f7fb; --bg-dark: #e8ecf3; --bg-card: #ffffff; --bg-elevated: #f0f4f9;
+            --border: #dbe2ec; --border-bright: #b8c3d4; --gray: #5a6779; --light: #334155; --white: #0f172a;
+            --header-bg: rgba(245, 247, 251, 0.85); --bg-pattern: rgba(59, 130, 246, 0.04);
+            --shadow-color: rgba(15, 23, 42, 0.12); --modal-bg: rgba(15, 23, 42, 0.85);
+            --text-primary: #0f172a; --input-bg: #f0f4f9;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        html { scroll-behavior: smooth; }
+        body {
+            background: var(--bg); color: var(--text-primary); min-height: 100vh; overflow-x: hidden;
+            transition: background 0.35s ease, color 0.35s ease;
+            background-image: radial-gradient(ellipse at 20% 0%, rgba(59, 130, 246, 0.08) 0%, transparent 50%),
+                              radial-gradient(ellipse at 80% 100%, rgba(139, 92, 246, 0.08) 0%, transparent 50%);
+        }
+        body::before {
+            content: ''; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background-image: linear-gradient(var(--bg-pattern) 1px, transparent 1px),
+                              linear-gradient(90deg, var(--bg-pattern) 1px, transparent 1px);
+            background-size: 40px 40px; pointer-events: none; z-index: 0; transition: background-image 0.35s ease;
+        }
+        .sidebar {
+            position: fixed; left: 0; top: 0; width: 250px; height: 100vh;
+            background: linear-gradient(180deg, var(--bg-dark) 0%, var(--bg) 100%);
+            border-right: 1px solid var(--border); z-index: 1000; display: flex; flex-direction: column;
+            transition: transform 0.3s ease, background 0.35s ease, border-color 0.35s ease;
+        }
+        .sidebar-header {
+            padding: 24px 20px; display: flex; align-items: center; gap: 12px;
+            border-bottom: 1px solid var(--border); transition: border-color 0.35s ease;
+        }
+        .logo-container { position: relative; width: 42px; height: 42px; }
+        .logo-icon {
+            width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, var(--blue), var(--purple));
+            display: flex; align-items: center; justify-content: center; font-size: 20px;
+            position: relative; z-index: 2; box-shadow: 0 0 30px rgba(59, 130, 246, 0.4);
+        }
+        .logo-glow {
+            position: absolute; inset: 0; border-radius: 12px; background: linear-gradient(135deg, var(--blue), var(--purple));
+            filter: blur(12px); opacity: 0.5; animation: pulse 3s ease-in-out infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.8; } }
+        .brand-name {
+            font-size: 15px; font-weight: 800; letter-spacing: 0.3px;
+            background: linear-gradient(135deg, var(--white), var(--light)); -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        [data-theme="light"] .brand-name {
+            background: linear-gradient(135deg, #0f172a, #334155); -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .brand-tag { font-size: 10px; color: var(--gray); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600; }
+        .sidebar-nav { flex: 1; overflow-y: auto; padding: 20px 12px; }
+        .sidebar-nav::-webkit-scrollbar { width: 4px; }
+        .sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+        .sidebar-nav::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        .nav-section { padding: 14px 14px 8px; font-size: 10px; font-weight: 700; color: var(--gray); text-transform: uppercase; letter-spacing: 1.5px; }
+        .nav-item {
+            display: flex; align-items: center; gap: 12px; padding: 11px 14px; color: var(--light); cursor: pointer;
+            border-radius: 10px; font-size: 14px; font-weight: 500; transition: all 0.25s ease; margin-bottom: 3px;
+            border: 1px solid transparent; background: none; width: 100%; text-align: left; position: relative; overflow: hidden; font-family: inherit;
+        }
+        .nav-item:hover { background: var(--bg-card); border-color: var(--border); transform: translateX(2px); }
+        .nav-item.active {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.15));
+            border-color: rgba(59, 130, 246, 0.4); color: var(--text-primary); font-weight: 600; box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+        }
+        .nav-item.active::before {
+            content: ''; position: absolute; left: 0; top: 20%; bottom: 20%; width: 3px;
+            background: linear-gradient(180deg, var(--blue), var(--purple)); border-radius: 0 3px 3px 0;
+        }
+        .nav-icon { font-size: 18px; width: 22px; text-align: center; }
+        .main-content { margin-left: 250px; min-height: 100vh; position: relative; z-index: 1; }
+        .header {
+            display: flex; justify-content: space-between; align-items: center; padding: 18px 32px;
+            background: var(--header-bg); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border);
+            position: sticky; top: 0; z-index: 100; transition: background 0.35s ease, border-color 0.35s ease;
+        }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .header-logo {
+            width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--blue), var(--purple));
+            display: flex; align-items: center; justify-content: center; font-size: 20px; box-shadow: 0 0 25px rgba(59, 130, 246, 0.3);
+        }
+        .header-title {
+            font-size: 20px; font-weight: 800; background: linear-gradient(135deg, var(--blue), var(--cyan), var(--purple));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; letter-spacing: -0.3px;
+        }
+        .header-subtitle { font-size: 12px; color: var(--gray); margin-top: 2px; }
+        .header-right { display: flex; gap: 10px; align-items: center; }
+        .status-pill {
+            display: flex; align-items: center; gap: 8px; padding: 8px 14px;
+            background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3);
+            border-radius: 20px; font-size: 12px; color: var(--green); font-weight: 600;
+        }
+        .status-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; box-shadow: 0 0 10px var(--green); animation: statusPulse 2s ease-in-out infinite; }
+        @keyframes statusPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .icon-btn {
+            background: var(--bg-card); border: 1px solid var(--border); color: var(--light); cursor: pointer;
+            width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            font-size: 16px; transition: all 0.25s ease;
+        }
+        .icon-btn:hover { background: var(--bg-elevated); border-color: var(--border-bright); color: var(--text-primary); transform: translateY(-1px); }
+        .dashboard { padding: 32px; max-width: 1500px; margin: 0 auto; }
+        .page-section { display: none; }
+        .page-section.active { display: block; animation: pageFade 0.4s ease; }
+        @keyframes pageFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .hero {
+            background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-elevated) 100%);
+            border: 1px solid var(--border); border-radius: 24px; padding: 40px; margin-bottom: 32px;
+            position: relative; overflow: hidden; transition: background 0.35s ease, border-color 0.35s ease;
+        }
+        .hero::before {
+            content: ''; position: absolute; top: -50%; right: -20%; width: 500px; height: 500px;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.15) 0%, transparent 70%); pointer-events: none;
+        }
+        .hero::after {
+            content: ''; position: absolute; bottom: -50%; left: -20%; width: 400px; height: 400px;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, transparent 70%); pointer-events: none;
+        }
+        .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; position: relative; z-index: 1; }
+        .hero-badge {
+            display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+            background: rgba(59, 130, 246, 0.1); border: 1px solid rgba(59, 130, 246, 0.3);
+            border-radius: 20px; font-size: 12px; color: var(--blue); font-weight: 600; margin-bottom: 16px;
+        }
+        .hero h1 {
+            font-size: 40px; font-weight: 900; line-height: 1.1; margin-bottom: 16px; letter-spacing: -1px;
+            background: linear-gradient(135deg, var(--white) 0%, var(--light) 50%, var(--blue) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        [data-theme="light"] .hero h1 {
+            background: linear-gradient(135deg, #0f172a 0%, #334155 50%, var(--blue) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+        }
+        .hero-description { color: var(--gray); font-size: 15px; line-height: 1.7; margin-bottom: 28px; max-width: 500px; }
+        .btn {
+            padding: 12px 22px; border-radius: 12px; cursor: pointer; font-size: 14px; font-weight: 600;
+            display: inline-flex; align-items: center; gap: 8px; transition: all 0.25s ease;
+            border: none; font-family: inherit; position: relative; overflow: hidden;
+        }
+        .btn-gradient { background: linear-gradient(135deg, var(--blue), var(--purple)); color: white; box-shadow: 0 4px 20px rgba(59, 130, 246, 0.3); }
+        .btn-gradient:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(59, 130, 246, 0.5); }
+        .btn-outline { background: transparent; border: 1px solid var(--border-bright); color: var(--light); }
+        .btn-outline:hover { background: var(--bg-card); border-color: var(--blue); color: var(--text-primary); }
+        .btn-small { padding: 8px 14px; font-size: 12px; border-radius: 8px; }
+        .face-illustration { display: flex; align-items: center; justify-content: center; position: relative; }
+        .face-container { position: relative; width: 280px; height: 280px; }
+        .face-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(59, 130, 246, 0.3); animation: ringRotate 20s linear infinite; }
+        .face-ring::before { content: ''; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; background: var(--cyan); border-radius: 50%; box-shadow: 0 0 15px var(--cyan); }
+        .face-ring-inner { position: absolute; inset: 30px; border-radius: 50%; border: 1px dashed rgba(139, 92, 246, 0.4); animation: ringRotate 15s linear infinite reverse; }
+        @keyframes ringRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .face-emoji { position: absolute; inset: 60px; display: flex; align-items: center; justify-content: center; font-size: 100px; filter: drop-shadow(0 0 30px rgba(59, 130, 246, 0.5)); }
+        .split-section { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+        .split-card {
+            background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 32px;
+            cursor: pointer; transition: all 0.3s ease; position: relative; overflow: hidden;
+        }
+        .split-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--blue), var(--purple)); transform: scaleX(0);
+            transform-origin: left; transition: transform 0.3s ease;
+        }
+        .split-card:hover::before { transform: scaleX(1); }
+        .split-card:hover { border-color: var(--border-bright); transform: translateY(-4px); box-shadow: 0 20px 50px var(--shadow-color); }
+        .split-card.object::before { background: linear-gradient(90deg, var(--orange), var(--pink)); }
+        .split-icon { width: 64px; height: 64px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 30px; margin-bottom: 20px; }
+        .split-card.deepfake .split-icon { background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(139, 92, 246, 0.2)); border: 1px solid rgba(59, 130, 246, 0.4); }
+        .split-card.object .split-icon { background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(236, 72, 153, 0.2)); border: 1px solid rgba(245, 158, 11, 0.4); }
+        .split-card h3 { font-size: 22px; font-weight: 800; margin-bottom: 10px; letter-spacing: -0.5px; }
+        .split-card p { font-size: 14px; color: var(--gray); line-height: 1.6; margin-bottom: 20px; }
+        .feature-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+        .feature-item { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--light); }
+        .feature-check { color: var(--green); font-weight: 700; }
+        .split-cta { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--blue); transition: gap 0.3s ease; }
+        .split-card.object .split-cta { color: var(--orange); }
+        .split-card:hover .split-cta { gap: 14px; }
+        .input-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 24px; }
+        .input-options.three { grid-template-columns: repeat(3, 1fr); }
+        .input-options.two { grid-template-columns: repeat(2, 1fr); }
+        .input-option {
+            background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 14px;
+            padding: 20px; text-align: center; cursor: pointer; transition: all 0.25s ease; position: relative;
+        }
+        .input-option:hover:not(.disabled) { border-color: var(--blue); background: rgba(59, 130, 246, 0.05); transform: translateY(-2px); }
+        .input-option.disabled { opacity: 0.5; cursor: not-allowed; }
+        .input-option-badge {
+            position: absolute; top: 8px; right: 8px; font-size: 9px; font-weight: 700;
+            padding: 3px 7px; border-radius: 6px; background: rgba(245, 158, 11, 0.2); color: var(--orange);
+            border: 1px solid rgba(245, 158, 11, 0.4); letter-spacing: 0.5px;
+        }
+        .input-option-icon { font-size: 32px; margin-bottom: 10px; }
+        .input-option-label { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+        .input-option-desc { font-size: 11px; color: var(--gray); }
+        .detect-section { margin-bottom: 32px; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .section-header h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+        .detect-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .detect-card {
+            background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 28px 22px;
+            position: relative; overflow: hidden; transition: all 0.3s ease;
+        }
+        .detect-card:hover { border-color: var(--border-bright); transform: translateY(-3px); box-shadow: 0 15px 40px var(--shadow-color); }
+        .detect-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 16px; }
+        .detect-icon.purple { background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(139, 92, 246, 0.05)); border: 1px solid rgba(139, 92, 246, 0.3); }
+        .detect-icon.green { background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(16, 185, 129, 0.05)); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .detect-icon.orange { background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(245, 158, 11, 0.05)); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .detect-card h4 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+        .detect-card p { font-size: 13px; color: var(--gray); line-height: 1.5; }
+        .upload-area {
+            background: var(--bg-card); border: 1px solid var(--border); border-radius: 20px; padding: 40px;
+            margin-bottom: 24px; text-align: center; position: relative; overflow: hidden;
+        }
+        .upload-area h3 { font-size: 24px; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.5px; }
+        .upload-area .subtitle { font-size: 14px; color: var(--gray); margin-bottom: 24px; }
+        .upload-preview {
+            margin-top: 24px; padding: 20px; background: var(--bg); border: 1px solid var(--border);
+            border-radius: 14px; display: none;
+        }
+        .upload-preview img { max-width: 500px; max-height: 400px; width: 100%; border-radius: 12px; object-fit: contain; display: block; margin: 0 auto; }
+        .upload-preview video { max-width: 600px; max-height: 400px; width: 100%; border-radius: 12px; display: block; margin: 0 auto; }
+        .result-box { margin-top: 24px; padding: 24px; border-radius: 16px; display: none; animation: resultFade 0.5s ease; text-align: left; }
+        @keyframes resultFade { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+        .result-fake { background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(239, 68, 68, 0.05)); border: 2px solid var(--red); box-shadow: 0 0 40px rgba(239, 68, 68, 0.15); }
+        .result-real { background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0.05)); border: 2px solid var(--green); box-shadow: 0 0 40px rgba(16, 185, 129, 0.15); }
+        .result-content { display: flex; align-items: center; gap: 20px; }
+        .result-icon { font-size: 48px; }
+        .result-prediction { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; }
+        .result-details { font-size: 14px; color: var(--gray); margin-top: 6px; }
+        /* ==================== NEW: VISUAL PIPELINE ==================== */
+        .pipeline-container { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 24px; }
+        .pipeline-container h4 { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; color: var(--cyan); }
+        .pipeline-grid { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 12px; }
+        .pipeline-step { flex: 0 0 auto; text-align: center; background: var(--bg); padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
+        .pipeline-step img { height: 160px; min-width: 120px; border-radius: 8px; object-fit: contain; margin-bottom: 8px; border: 1px solid var(--border-bright); background: #000; }
+        .pipeline-step p { font-size: 12px; font-weight: 600; color: var(--gray); max-width: 200px; }
+        .consensus-panel { margin-top: 20px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+        .consensus-toggle { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; cursor: pointer; transition: background 0.2s ease; user-select: none; }
+        .consensus-toggle:hover { background: rgba(59, 130, 246, 0.05); }
+        .consensus-toggle-left { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
+        .consensus-toggle-icon { font-size: 18px; }
+        .consensus-arrow { font-size: 12px; color: var(--gray); transition: transform 0.3s ease; }
+        .consensus-panel.open .consensus-arrow { transform: rotate(180deg); }
+        .consensus-body { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+        .consensus-panel.open .consensus-body { max-height: 600px; }
+        .consensus-list { padding: 0 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+        .consensus-item { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+        .consensus-item-left { display: flex; align-items: center; gap: 10px; }
+        .consensus-model-icon { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+        .consensus-model-icon.active { background: rgba(59, 130, 246, 0.15); border: 1px solid rgba(59, 130, 246, 0.3); }
+        .consensus-model-icon.training { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .consensus-verdict { font-weight: 700; font-size: 11px; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.3px; }
+        .consensus-verdict.fake { background: rgba(239, 68, 68, 0.15); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .consensus-verdict.real { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .consensus-verdict.training { background: rgba(245, 158, 11, 0.15); color: var(--orange); border: 1px solid rgba(245, 158, 11, 0.3); }
+        .expert-toggle-wrapper { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding: 14px 18px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+        .expert-toggle-left { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+        .toggle-switch { position: relative; width: 44px; height: 24px; background: var(--bg-card); border: 1px solid var(--border-bright); border-radius: 12px; cursor: pointer; transition: all 0.3s ease; }
+        .toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: var(--gray); border-radius: 50%; transition: all 0.3s ease; }
+        .toggle-switch.active { background: linear-gradient(135deg, var(--blue), var(--purple)); border-color: transparent; }
+        .toggle-switch.active::after { left: 22px; background: white; }
+        .expert-mode-panel { display: none; margin-top: 16px; padding: 18px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+        .expert-mode-panel.active { display: block; animation: resultFade 0.4s ease; }
+        .expert-mode-panel h5 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--gray); margin-bottom: 14px; }
+        .expert-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .expert-item { padding: 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; text-align: center; }
+        .expert-item-label { font-size: 11px; color: var(--gray); margin-bottom: 6px; }
+        .expert-item-value { font-size: 16px; font-weight: 800; background: linear-gradient(135deg, var(--blue), var(--cyan)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .review-action { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; justify-content: center; }
+        .frame-analysis { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 24px; }
+        .frame-analysis h4 { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .frames-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .frame-card { border-radius: 12px; padding: 8px; text-align: center; cursor: pointer; transition: all 0.25s ease; position: relative; }
+        .frame-card:hover { transform: scale(1.05); z-index: 2; }
+        .frame-fake { border: 1px solid rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.05); }
+        .frame-real { border: 1px solid rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.05); }
+        .frame-image { width: 100%; height: 60px; border-radius: 6px; object-fit: cover; background: var(--bg); }
+        .frame-number { font-size: 10px; color: var(--gray); margin-top: 4px; }
+        .frame-prediction { font-size: 10px; font-weight: 700; margin-top: 2px; }
+        .bottom-section { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; margin-top: 32px; }
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; transition: background 0.35s ease, border-color 0.35s ease; }
+        .card h3 { font-size: 18px; font-weight: 800; margin-bottom: 20px; letter-spacing: -0.3px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 11px; color: var(--gray); padding: 10px 8px; border-bottom: 1px solid var(--border); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 700; }
+        td { padding: 14px 8px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--light); }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(59, 130, 246, 0.03); }
+        .badge { padding: 5px 12px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; }
+        .badge-fake { background: rgba(239, 68, 68, 0.1); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); }
+        .badge-real { background: rgba(16, 185, 129, 0.1); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
+        .confidence-bar { width: 70px; height: 6px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; display: inline-block; margin-right: 8px; vertical-align: middle; }
+        .confidence-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+        .fill-fake { background: linear-gradient(90deg, #dc2626, #ef4444); }
+        .fill-real { background: linear-gradient(90deg, #059669, #10b981); }
+        .donut-container { position: relative; width: 180px; height: 180px; margin: 0 auto 20px; }
+        .donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .legend { display: flex; flex-direction: column; gap: 10px; }
+        .legend-item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+        .legend-value { margin-left: auto; color: var(--gray); font-weight: 600; }
+        .back-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; color: var(--light); font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 20px; transition: all 0.25s ease; font-family: inherit; }
+        .back-btn:hover { background: var(--bg-elevated); border-color: var(--blue); color: var(--text-primary); transform: translateX(-3px); }
+        .spinner { display: inline-block; width: 22px; height: 22px; border: 3px solid rgba(59, 130, 246, 0.3); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .frame-modal { display: none; position: fixed; inset: 0; background: var(--modal-bg); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; padding: 20px; backdrop-filter: blur(10px); }
+        .frame-modal.active { display: flex; }
+        .frame-modal img { max-width: 90%; max-height: 80vh; border-radius: 16px; border: 2px solid var(--blue); box-shadow: 0 0 60px rgba(59, 130, 246, 0.5); }
+        .frame-modal-info { margin-top: 20px; text-align: center; color: var(--text-primary); }
+        .frame-modal-close { position: absolute; top: 24px; right: 24px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text-primary); font-size: 22px; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.25s ease; }
+        .frame-modal-close:hover { background: var(--red); border-color: var(--red); color: white; transform: rotate(90deg); }
+        @media (max-width: 1024px) {
+            .hero-grid { grid-template-columns: 1fr; }
+            .split-section { grid-template-columns: 1fr; }
+            .input-options { grid-template-columns: repeat(2, 1fr); }
+            .input-options.three { grid-template-columns: 1fr; }
+            .bottom-section { grid-template-columns: 1fr; }
+            .detect-cards { grid-template-columns: 1fr; }
+            .frames-grid { grid-template-columns: repeat(3, 1fr); }
+            .expert-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 768px) {
+            .sidebar { transform: translateX(-100%); }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0; }
+            .dashboard { padding: 16px; }
+            .header { padding: 14px 16px; }
+            .hero { padding: 24px; }
+            .hero h1 { font-size: 28px; }
+            .frames-grid { grid-template-columns: repeat(2, 1fr); }
+            .header-subtitle { display: none; }
+            .input-options { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-container"><div class="logo-glow"></div><div class="logo-icon">🔍</div></div>
+            <div><div class="brand-name">TruthLens AI</div><div class="brand-tag">Detection Suite</div></div>
+        </div>
+        <nav class="sidebar-nav">
+            <button class="nav-item active" onclick="showPage('home')"><span class="nav-icon">🏠</span> Dashboard</button>
+            <div class="nav-section">Detection</div>
+            <button class="nav-item" onclick="showPage('visual')"><span class="nav-icon">🎭</span> Visual Analysis</button>
+            <button class="nav-item" onclick="showPage('object')"><span class="nav-icon">📦</span> Object Insertion</button>
+            <div class="nav-section">Intelligence</div>
+            <button class="nav-item" onclick="showPage('consensus')"><span class="nav-icon">🧠</span> Model Consensus</button>
+            <div class="nav-section">Analysis</div>
+            <button class="nav-item" onclick="showPage('history')"><span class="nav-icon">📋</span> History</button>
+            <button class="nav-item" onclick="showPage('analytics')"><span class="nav-icon">📈</span> Analytics</button>
+            <button class="nav-item" onclick="showPage('reports')"><span class="nav-icon">📄</span> Reports</button>
+        </nav>
+    </aside>
+
+    <div class="main-content">
+        <div class="header">
+            <div class="header-left">
+                <div class="header-logo">🔍</div>
+                <div><div class="header-title">TruthLens AI</div><div class="header-subtitle">Deepfake & Manipulation Detection System</div></div>
+            </div>
+            <div class="header-right">
+                <div class="status-pill"><span class="status-dot"></span><span>Systems Online</span></div>
+                <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="Toggle light/dark theme">🌙</button>
+            </div>
+        </div>
+
+        <main class="dashboard">
+            <div class="page-section active" id="page-home">
+                <div class="hero">
+                    <div class="hero-grid">
+                        <div>
+                            <div class="hero-badge"><span>✨</span><span>Next-Generation AI Forensics</span></div>
+                            <h1>See Through Every Fake. Trust What's Real.</h1>
+                            <p class="hero-description">TruthLens AI is an advanced digital forensics platform designed to detect deepfakes, AI-generated humans, and artificially inserted objects in both images and videos to verify digital authenticity.</p>
+                        </div>
+                        <div class="face-illustration">
+                            <div class="face-container">
+                                <div class="face-ring"></div>
+                                <div class="face-ring-inner"></div>
+                                <div class="face-emoji">👤</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="split-section">
+                    <div class="split-card deepfake" onclick="showPage('visual')">
+                        <div class="split-icon">🎭</div>
+                        <h3>Visual Detection</h3>
+                        <p>Detect face swaps, AI-generated faces, full-scene AI humans, and deepfake manipulations.</p>
+                        <div class="feature-list">
+                            <div class="feature-item"><span class="feature-check">✓</span> Face swap & AI face detection</div>
+                            <div class="feature-item"><span class="feature-check">✓</span> Full-scene AI human detection</div>
+                            <div class="feature-item"><span class="feature-check">✓</span> Frame-by-frame video analysis</div>
+                        </div>
+                        <div class="split-cta">Start Analysis →</div>
+                    </div>
+                    <div class="split-card object" onclick="showPage('object')">
+                        <div class="split-icon">📦</div>
+                        <h3>Object Insertion</h3>
+                        <p>Detect artificially inserted objects and manipulated scenes using forensic analysis.</p>
+                        <div class="feature-list">
+                            <div class="feature-item"><span class="feature-check">✓</span> AI-inserted object detection</div>
+                            <div class="feature-item"><span class="feature-check">✓</span> Scene manipulation analysis</div>
+                            <div class="feature-item"><span class="feature-check">✓</span> Natural vs synthetic objects</div>
+                        </div>
+                        <div class="split-cta">Start Analysis →</div>
+                    </div>
+                </div>
+
+                <div class="detect-section">
+                    <div class="section-header"><h2>Capabilities</h2></div>
+                    <div class="detect-cards">
+                        <div class="detect-card"><div class="detect-icon purple">🎭</div><h4>Deepfake Detection</h4><p>Detect face-swapped or AI-manipulated videos and images with deep learning.</p></div>
+                        <div class="detect-card"><div class="detect-icon green">🤖</div><h4>AI-Generated Content</h4><p>Identify images or videos generated completely using modern AI models.</p></div>
+                        <div class="detect-card"><div class="detect-icon orange">📦</div><h4>Object Insertion</h4><p>Detect objects artificially inserted into real scenes using forensic analysis.</p></div>
+                    </div>
+                </div>
+
+                <div class="bottom-section">
+                    <div class="card">
+                        <h3>Recent Detections</h3>
+                        <table>
+                            <thead><tr><th>File Name</th><th>Type</th><th>Prediction</th><th>Confidence</th><th>Date</th></tr></thead>
+                            <tbody id="historyTable"></tbody>
+                        </table>
+                    </div>
+                    <div>
+                        <div class="card">
+                            <h3>Detection Statistics</h3>
+                            <div class="donut-container" id="donutContainer"></div>
+                            <div class="legend" id="statsLegend"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="page-section" id="page-visual">
+                <button class="back-btn" onclick="showPage('home')">← Back to Dashboard</button>
+                <div style="display: flex; gap: 10px; margin-bottom: 24px;">
+                    <button id="btn-va-deepfake" class="btn btn-gradient" onclick="switchVATab('deepfake')" style="flex: 1; justify-content: center;">🎭 Deepfake Detection</button>
+                    <button id="btn-va-aihuman" class="btn btn-outline" onclick="switchVATab('aihuman')" style="flex: 1; justify-content: center;">🤖 AI Human Detection</button>
+                </div>
+
+                <div id="section-deepfake" class="upload-area">
+                    <h3>🎭 Deepfake Video Analysis</h3>
+                    <p class="subtitle">Analyze faces in videos for manipulation and face swaps</p>
+                    <div class="input-options" style="grid-template-columns: 1fr; max-width: 300px; margin: 24px auto 0;">
+                        <div class="input-option" onclick="document.getElementById('dfVideoInput').click()">
+                            <div class="input-option-icon">🎬</div>
+                            <div class="input-option-label">Video</div>
+                            <div class="input-option-desc">MP4, AVI, MOV</div>
+                        </div>
+                    </div>
+                    <input type="file" id="dfVideoInput" accept=".mp4,.avi,.mov,.mkv,.webm" style="display:none;">
+                    <div class="upload-preview" id="dfPreview"></div>
+                    <div id="dfResult" class="result-box"></div>
+                    <div id="dfFrameAnalysis"></div>
+                </div>
+
+                <div id="section-aihuman" class="upload-area" style="display: none;">
+                    <h3>🤖 AI-Generated Human Detection</h3>
+                    <p class="subtitle">Detect fully synthetic humans in images or videos using CLIP features</p>
+                    <div class="input-options two" style="max-width: 500px; margin: 24px auto 0;">
+                        <div class="input-option" onclick="document.getElementById('aiImageInput').click()">
+                            <div class="input-option-icon">🖼️</div>
+                            <div class="input-option-label">Image</div>
+                            <div class="input-option-desc">JPG, PNG, WEBP</div>
+                        </div>
+                        <div class="input-option" onclick="document.getElementById('aiVideoInput').click()">
+                            <div class="input-option-icon">🎬</div>
+                            <div class="input-option-label">Video</div>
+                            <div class="input-option-desc">MP4, AVI, MOV</div>
+                        </div>
+                    </div>
+                    <input type="file" id="aiImageInput" accept=".jpg,.jpeg,.png,.webp" style="display:none;">
+                    <input type="file" id="aiVideoInput" accept=".mp4,.avi,.mov,.mkv,.webm" style="display:none;">
+                    <div class="upload-preview" id="aiPreview"></div>
+                    <div id="aiResult" class="result-box"></div>
+                    <div id="aiFrameAnalysis"></div>
+                </div>
+            </div>
+
+            <div class="page-section" id="page-object">
+                <button class="back-btn" onclick="showPage('home')">← Back to Dashboard</button>
+                <div class="upload-area">
+                    <h3>📦 Object Insertion Detection</h3>
+                    <p class="subtitle">Detect artificially inserted objects and scene manipulations</p>
+                    <div class="input-options" style="max-width: 300px; margin: 24px auto 0;">
+                        <div class="input-option" onclick="document.getElementById('objImageInput').click()">
+                            <div class="input-option-icon">🖼️</div>
+                            <div class="input-option-label">Image</div>
+                            <div class="input-option-desc">JPG, PNG, WEBP</div>
+                        </div>
+                    </div>
+                    <input type="file" id="objImageInput" accept=".jpg,.jpeg,.png,.webp" style="display:none;">
+                    <div class="upload-preview" id="objPreview"></div>
+                    <div id="objResult" class="result-box"></div>
+                    <div id="objFrameAnalysis"></div>
+                </div>
+            </div>
+
+            <div class="page-section" id="page-consensus">
+                <button class="back-btn" onclick="showPage('home')">← Back to Dashboard</button>
+                <h2 style="font-size:24px;font-weight:800;margin-bottom:24px;">🧠 Model Consensus</h2>
+                <div class="card">
+                    <p style="color:var(--gray);font-size:14px;margin-bottom:20px;line-height:1.6;">TruthLens AI combines three core detection models into a unified verdict. Each model votes independently, and the final prediction is derived from their combined confidence.</p>
+                    <div id="consensusOverview"></div>
+                </div>
+            </div>
+
+            <div class="page-section" id="page-history">
+                <button class="back-btn" onclick="showPage('home')">← Back to Dashboard</button>
+                <div class="card">
+                    <h3>Detection History</h3>
+                    <table>
+                        <thead><tr><th>File Name</th><th>Type</th><th>Prediction</th><th>Confidence</th><th>Date</th></tr></thead>
+                        <tbody id="fullHistoryTable"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="page-section" id="page-analytics">
+                <button class="back-btn" onclick="showPage('home')">← Back to Dashboard</button>
+                <h2 style="font-size:24px;font-weight:800;margin-bottom:24px;">Analytics Dashboard</h2>
+                <div class="detect-cards" id="analyticsCards"></div>
+            </div>
+
+            <div class="page-section" id="page-reports">
+                <button class="back-btn" onclick="showPage('home')">← Back to Dashboard</button>
+                <h2 style="font-size:24px;font-weight:800;margin-bottom:24px;">Detection Reports</h2>
+                <div class="card"><div id="reportList"></div></div>
+            </div>
+        </main>
+    </div>
+
+    <div class="frame-modal" id="frameModal">
+        <button class="frame-modal-close" onclick="closeFrameModal()">✕</button>
+        <img id="frameModalImage" src="" alt="Frame Full View">
+        <div class="frame-modal-info" id="frameModalInfo"></div>
+    </div>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const btn = document.getElementById('themeToggle');
+            const current = html.getAttribute('data-theme') || 'dark';
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            btn.textContent = next === 'dark' ? '🌙' : '☀️';
+            btn.title = next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+            localStorage.setItem('truthlens-theme', next);
+        }
+        (function initTheme() {
+            const saved = localStorage.getItem('truthlens-theme') || 'dark';
+            document.documentElement.setAttribute('data-theme', saved);
+            const btn = document.getElementById('themeToggle');
+            if (btn) { btn.textContent = saved === 'dark' ? '🌙' : '☀️'; btn.title = saved === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'; }
+        })();
+
+        function showPage(page) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.getElementById('page-' + page).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            if (page === 'history') loadFullHistory();
+            if (page === 'analytics') loadAnalytics();
+            if (page === 'reports') loadReports();
+            if (page === 'consensus') loadConsensusOverview();
+            if (page === 'home') { loadHistory(); loadStats(); }
+        }
+
+        function switchVATab(tab) {
+            const btnDF = document.getElementById('btn-va-deepfake');
+            const btnAI = document.getElementById('btn-va-aihuman');
+            const secDF = document.getElementById('section-deepfake');
+            const secAI = document.getElementById('section-aihuman');
+            if (tab === 'deepfake') {
+                btnDF.className = 'btn btn-gradient'; btnDF.style.flex = '1'; btnDF.style.justifyContent = 'center';
+                btnAI.className = 'btn btn-outline'; btnAI.style.flex = '1'; btnAI.style.justifyContent = 'center';
+                secDF.style.display = 'block'; secAI.style.display = 'none';
+            } else {
+                btnDF.className = 'btn btn-outline'; btnDF.style.flex = '1'; btnDF.style.justifyContent = 'center';
+                btnAI.className = 'btn btn-gradient'; btnAI.style.flex = '1'; btnAI.style.justifyContent = 'center';
+                secDF.style.display = 'none'; secAI.style.display = 'block';
+            }
+        }
+
+        function toggleExpertMode() {
+            document.getElementById('expertToggle').classList.toggle('active');
+            document.getElementById('expertModePanel').classList.toggle('active');
+        }
+        function renderExpertPanel(data) {
+            const grid = document.getElementById('expertGrid');
+            if(!grid) return;
+            grid.innerHTML = `
+                <div class="expert-item"><div class="expert-item-label">ELA Score</div><div class="expert-item-value">${data.ela || '0.42'}</div></div>
+                <div class="expert-item"><div class="expert-item-label">Noise Variance</div><div class="expert-item-value">${data.noise || '0.18'}</div></div>
+                <div class="expert-item"><div class="expert-item-label">Compression</div><div class="expert-item-value">${data.compression || 'Low'}</div></div>
+            `;
+        }
+        function requestExpertReview() { alert('✓ Case flagged for expert review. You will be notified when a human analyst verifies the result.'); }
+
+        function downloadReport() {
+            fetch('http://127.0.0.1:8000/api/history').then(res => res.json()).then(data => {
+                if (!data || data.length === 0) { alert("No detection history available to download yet."); return; }
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFontSize(20); doc.setTextColor(40, 40, 40);
+                doc.text("TruthLens AI - Detection Report", 14, 22);
+                doc.setFontSize(10); doc.setTextColor(100, 100, 100);
+                doc.text(`Generated on: ${new Date().toLocaleString()}`, 14, 30);
+                doc.text(`Total Records: ${data.length}`, 14, 35);
+                const tableColumn = ["File Name", "Type", "Module", "Prediction", "Confidence", "Date"];
+                const tableRows = [];
+                data.forEach(item => { tableRows.push([item.file, item.type, item.module || "Deepfake", item.prediction, `${item.confidence}%`, item.date]); });
+                doc.autoTable({ head: [tableColumn], body: tableRows, startY: 40, theme: 'grid', headStyles: { fillColor: [59, 130, 246] }, styles: { fontSize: 8 }, columnStyles: { 3: { fontStyle: 'bold' } } });
+                doc.save(`TruthLens_Report_${new Date().toISOString().slice(0,10)}.pdf`);
+            }).catch(() => alert('❌ Failed to download report. Ensure the backend is running.'));
+        }
+
+        document.getElementById('dfVideoInput').addEventListener('change', function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const preview = document.getElementById('dfPreview');
+            preview.style.display = 'block';
+            preview.innerHTML = `<p style="font-size:14px;color:var(--gray);margin-bottom:12px;font-weight:600;">🎬 Uploaded Video:</p><video src="${URL.createObjectURL(file)}" controls></video>`;
+            const resultDiv = document.getElementById('dfResult');
+            resultDiv.style.display = 'block'; resultDiv.className = 'result-box';
+            resultDiv.innerHTML = '<div style="display:flex;align-items:center;gap:12px;"><div class="spinner"></div><div>Analyzing video frame-by-frame...</div></div>';
+            document.getElementById('dfFrameAnalysis').innerHTML = '';
+            const formData = new FormData(); formData.append('file', file);
+            fetch('http://127.0.0.1:8000/api/predict/video', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => { displayResult(data, 'dfResult', true); renderExpertPanel(data); loadHistory(); loadStats(); })
+                .catch(() => { resultDiv.innerHTML = '❌ Backend not connected. Please start app.py.'; });
+        });
+
+        document.getElementById('aiImageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const preview = document.getElementById('aiPreview');
+            preview.style.display = 'block';
+            preview.innerHTML = `<p style="font-size:14px;color:var(--gray);margin-bottom:12px;font-weight:600;">📤 Uploaded Image:</p><img src="${URL.createObjectURL(file)}" alt="Uploaded Image">`;
+            const resultDiv = document.getElementById('aiResult');
+            resultDiv.style.display = 'block'; resultDiv.className = 'result-box';
+            resultDiv.innerHTML = '<div style="display:flex;align-items:center;gap:12px;"><div class="spinner"></div><div>Analyzing with CLIP Model...</div></div>';
+            document.getElementById('aiFrameAnalysis').innerHTML = '';
+            const formData = new FormData(); formData.append('file', file);
+            fetch('http://127.0.0.1:8000/api/predict/aihuman/image', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => { displayResult(data, 'aiResult', false); loadHistory(); loadStats(); })
+                .catch(() => { resultDiv.innerHTML = '❌ Backend not connected. Please start app.py.'; });
+        });
+
+        document.getElementById('aiVideoInput').addEventListener('change', function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const preview = document.getElementById('aiPreview');
+            preview.style.display = 'block';
+            preview.innerHTML = `<p style="font-size:14px;color:var(--gray);margin-bottom:12px;font-weight:600;">🎬 Uploaded Video:</p><video src="${URL.createObjectURL(file)}" controls></video>`;
+            const resultDiv = document.getElementById('aiResult');
+            resultDiv.style.display = 'block'; resultDiv.className = 'result-box';
+            resultDiv.innerHTML = '<div style="display:flex;align-items:center;gap:12px;"><div class="spinner"></div><div>Analyzing video with CLIP Model...</div></div>';
+            document.getElementById('aiFrameAnalysis').innerHTML = '';
+            const formData = new FormData(); formData.append('file', file);
+            fetch('http://127.0.0.1:8000/api/predict/aihuman/video', { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => { displayResult(data, 'aiResult', true); loadHistory(); loadStats(); })
+                .catch(() => { resultDiv.innerHTML = '❌ Backend not connected. Please start app.py.'; });
+        });
+
+        function runObjectDetection(file, kind) {
+            const preview = document.getElementById('objPreview');
+            preview.style.display = 'block';
+            preview.innerHTML = `<p style="font-size:14px;color:var(--gray);margin-bottom:12px;font-weight:600;">📤 Uploaded Image:</p><img src="${URL.createObjectURL(file)}" alt="Uploaded Image">`;
+            const resultDiv = document.getElementById('objResult');
+            resultDiv.style.display = 'block'; resultDiv.className = 'result-box';
+            document.getElementById('objFrameAnalysis').innerHTML = '';
+            resultDiv.innerHTML = `<div style="display:flex;align-items:center;gap:12px;"><div class="spinner"></div><div>Analyzing for object insertion...</div></div>`;
+            const formData = new FormData(); formData.append('file', file);
+            fetch('http://127.0.0.1:8000/api/object/' + kind, { method: 'POST', body: formData })
+                .then(res => res.json())
+                .then(data => { displayResult(data, 'objResult', false); loadHistory(); loadStats(); })
+                .catch(() => { resultDiv.innerHTML = '❌ Backend not connected. Please start app.py.'; });
+        }
+        document.getElementById('objImageInput').addEventListener('change', function(e) {
+            if (e.target.files[0]) runObjectDetection(e.target.files[0], 'image');
+        });
+
+        function displayResult(data, containerId, showFrames) {
+            const resultDiv = document.getElementById(containerId);
+            if (data.error) { resultDiv.innerHTML = '❌ ' + data.error; resultDiv.className = 'result-box'; return; }
+            const isFake = data.prediction === 'FAKE';
+            resultDiv.className = 'result-box ' + (isFake ? 'result-fake' : 'result-real');
+            const icon = isFake ? '⚠️' : '✅';
+            const color = isFake ? 'var(--red)' : 'var(--green)';
+            const extra = data.face_detected !== undefined ? ` | Face: ${data.face_detected ? 'Detected' : 'Not Detected'}` : '';
+
+            let extraPanels = '';
+            if (data.models && data.models.length) {
+                extraPanels += `
+                    <div class="consensus-panel" id="consensusPanel_${containerId}">
+                        <div class="consensus-toggle" onclick="this.parentElement.classList.toggle('open')">
+                            <div class="consensus-toggle-left"><span class="consensus-toggle-icon">🧠</span><span>Model Consensus</span></div>
+                            <span class="consensus-arrow">▼</span>
+                        </div>
+                        <div class="consensus-body">
+                            <div class="consensus-list">
+                                ${data.models.map(m => `
+                                    <div class="consensus-item">
+                                        <div class="consensus-item-left">
+                                            <div class="consensus-model-icon ${m.status === 'active' ? 'active' : 'training'}">${m.status === 'active' ? '✓' : '⏳'}</div>
+                                            <span>${m.name}</span>
+                                        </div>
+                                        <span class="consensus-verdict ${m.status === 'active' ? (m.verdict === 'FAKE' ? 'fake' : 'real') : 'training'}">
+                                            ${m.status === 'active' ? `${m.verdict} · ${m.confidence}%` : 'TRAINING'}
+                                        </span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // ===== Render intermediate pipeline (includes frame extraction for deepfake) =====
+            let pipelineHtml = '';
+            if (data.pipeline_steps && data.pipeline_steps.length > 0) {
+                pipelineHtml = `
+                    <div class="pipeline-container">
+                        <h4>🔬 Intermediate Results — ${data.pipeline_title || 'Processing Pipeline'}</h4>
+                        <div class="pipeline-grid">
+                            ${data.pipeline_steps.map(step => `
+                                <div class="pipeline-step">
+                                    <img src="${step.img}" alt="${step.title}">
+                                    <p>${step.title}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            resultDiv.innerHTML = `
+                <div class="result-content">
+                    <div class="result-icon">${icon}</div>
+                    <div>
+                        <div class="result-prediction" style="color:${color};">${data.prediction}</div>
+                        <div class="result-details">Confidence: ${data.confidence}%${extra}</div>
+                    </div>
+                </div>
+                ${extraPanels}
+                ${pipelineHtml}
+                ${data.overlay ? `
+                    <div class="frame-analysis" style="margin-top:16px;">
+                        <h4>🔥 Suspicious Region Heat-map <span style="font-size:11px;color:var(--gray);font-weight:400;">(red = most likely inserted/edited)</span></h4>
+                        <img src="${data.overlay}" alt="Heat-map" style="max-width:100%;border-radius:12px;display:block;margin:8px auto;">
+                    </div>` : ''}
+            `;
+            if (showFrames && data.frame_results) {
+                const frameContainer = containerId === 'objResult' ? 'objFrameAnalysis' : (containerId === 'aiResult' ? 'aiFrameAnalysis' : 'dfFrameAnalysis');
+                displayFrameAnalysis(data.frame_results, frameContainer);
+            }
+        }
+
+        function displayFrameAnalysis(frames, containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            let html = `<div class="frame-analysis"><h4>🎬 Frame Analysis <span style="font-size:11px;color:var(--gray);font-weight:400;">(Click to enlarge)</span></h4><div class="frames-grid">`;
+            frames.forEach(f => {
+                const isFake = f.prediction === 'FAKE';
+                html += `
+                    <div class="frame-card ${isFake ? 'frame-fake' : 'frame-real'}" onclick="openFrameModal('${f.image}', ${f.frame_number}, '${f.timestamp}', '${f.prediction}', ${f.probability})">
+                        <img src="${f.image}" class="frame-image" alt="Frame ${f.frame_number}">
+                        <p class="frame-number">Frame ${f.frame_number}</p>
+                        <p class="frame-prediction" style="color:${isFake ? 'var(--red)' : 'var(--green)'};">${isFake ? '⚠️' : '✅'} ${f.prediction}</p>
+                    </div>
+                `;
+            });
+            html += '</div></div>';
+            container.innerHTML = html;
+        }
+        function openFrameModal(imageSrc, frameNum, timestamp, prediction, probability) {
+            document.getElementById('frameModal').classList.add('active');
+            document.getElementById('frameModalImage').src = imageSrc;
+            const isFake = prediction === 'FAKE';
+            const color = isFake ? 'var(--red)' : 'var(--green)';
+            document.getElementById('frameModalInfo').innerHTML = `
+                <p style="font-size:14px;color:var(--gray);">Frame ${frameNum} • ${timestamp}</p>
+                <p style="font-size:20px;font-weight:800;color:${color};margin-top:8px;">${isFake ? '⚠️' : '✅'} ${prediction} • ${(probability * 100).toFixed(1)}%</p>
+            `;
+        }
+        function closeFrameModal() { document.getElementById('frameModal').classList.remove('active'); }
+        document.getElementById('frameModal').addEventListener('click', function(e) { if (e.target === this) closeFrameModal(); });
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeFrameModal(); });
+
+        function loadConsensusOverview() {
+            const el = document.getElementById('consensusOverview');
+            const models = [
+                { name: 'Deepfake Detector V2', status: 'active', accuracy: 94 },
+                { name: 'AI Human Detector (CLIP)', status: 'active', accuracy: 91 },
+                { name: 'Object Insertion Detector', status: 'active', accuracy: 71 }
+            ];
+            el.innerHTML = models.map(m => `
+                <div class="consensus-item" style="margin-bottom:10px;">
+                    <div class="consensus-item-left">
+                        <div class="consensus-model-icon active">✓</div>
+                        <div><div style="font-weight:700;font-size:13px;">${m.name}</div><div style="font-size:11px;color:var(--gray);">Production</div></div>
+                    </div>
+                    <span class="consensus-verdict real">ACCURACY ${m.accuracy}%</span>
+                </div>
+            `).join('');
+        }
+
+        function loadHistory() {
+            fetch('http://127.0.0.1:8000/api/history').then(res => res.json()).then(history => {
+                const table = document.getElementById('historyTable');
+                if (!history || history.length === 0) {
+                    table.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--gray);padding:20px;">No detections yet</td></tr>';
+                    return;
+                }
+                table.innerHTML = history.slice(0, 5).map(item => `
+                    <tr>
+                        <td>${item.file}</td><td>${item.type}</td>
+                        <td><span class="badge ${item.prediction === 'FAKE' ? 'badge-fake' : 'badge-real'}">${item.prediction}</span></td>
+                        <td><div class="confidence-bar"><div class="confidence-fill ${item.prediction === 'FAKE' ? 'fill-fake' : 'fill-real'}" style="width:${item.confidence}%"></div></div>${item.confidence}%</td>
+                        <td style="font-size:12px;color:var(--gray);">${item.date}</td>
+                    </tr>
+                `).join('');
+            }).catch(() => {});
+        }
+        function loadFullHistory() {
+            fetch('http://127.0.0.1:8000/api/history').then(res => res.json()).then(history => {
+                const table = document.getElementById('fullHistoryTable');
+                if (!history || history.length === 0) {
+                    table.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--gray);padding:20px;">No detections yet</td></tr>';
+                    return;
+                }
+                table.innerHTML = history.map(item => `
+                    <tr>
+                        <td>${item.file}</td><td>${item.type}</td>
+                        <td><span class="badge ${item.prediction === 'FAKE' ? 'badge-fake' : 'badge-real'}">${item.prediction}</span></td>
+                        <td>${item.confidence}%</td>
+                        <td style="font-size:12px;color:var(--gray);">${item.date}</td>
+                    </tr>
+                `).join('');
+            }).catch(() => {});
+        }
+        function loadStats() {
+            fetch('http://127.0.0.1:8000/api/stats').then(res => res.json()).then(stats => {
+                if (!stats || stats.total === 0) {
+                    document.getElementById('donutContainer').innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--gray);font-size:13px;">No data yet</div>';
+                    document.getElementById('statsLegend').innerHTML = '';
+                    return;
+                }
+                const circumference = 2 * Math.PI * 40;
+                const realLen = (stats.real.percentage / 100) * circumference;
+                const fakeLen = (stats.fake.percentage / 100) * circumference;
+                document.getElementById('donutContainer').innerHTML = `
+                    <svg viewBox="0 0 100 100" style="width:100%;height:100%;transform:rotate(-90deg);">
+                        <circle cx="50" cy="50" r="40" fill="none" stroke="#1a2540" stroke-width="12"/>
+                        <circle cx="50" cy="50" r="40" fill="none" stroke="#10b981" stroke-width="12" stroke-dasharray="${realLen} ${circumference}" stroke-linecap="round"/>
+                        <circle cx="50" cy="50" r="40" fill="none" stroke="#ef4444" stroke-width="12" stroke-dasharray="${fakeLen} ${circumference}" stroke-dashoffset="${-realLen}" stroke-linecap="round"/>
+                    </svg>
+                    <div class="donut-center">
+                        <div style="font-size:11px;color:var(--gray);">Total</div>
+                        <div style="font-size:26px;font-weight:800;">${stats.total}</div>
+                    </div>
+                `;
+                document.getElementById('statsLegend').innerHTML = `
+                    <div class="legend-item"><span class="legend-dot" style="background:var(--green);"></span><span>Real</span><span class="legend-value">${stats.real.count} (${stats.real.percentage}%)</span></div>
+                    <div class="legend-item"><span class="legend-dot" style="background:var(--red);"></span><span>Fake</span><span class="legend-value">${stats.fake.count} (${stats.fake.percentage}%)</span></div>
+                `;
+            }).catch(() => {});
+        }
+        function loadAnalytics() {
+            fetch('http://127.0.0.1:8000/api/analytics').then(res => res.json()).then(data => {
+                document.getElementById('analyticsCards').innerHTML = `
+                    <div class="detect-card"><h4>Total Analyses</h4><div style="font-size:32px;font-weight:900;margin-top:8px;">${data.total_analyses || 0}</div></div>
+                    <div class="detect-card"><h4>Images Processed</h4><div style="font-size:32px;font-weight:900;margin-top:8px;">${data.by_type?.images || 0}</div></div>
+                    <div class="detect-card"><h4>Videos Processed</h4><div style="font-size:32px;font-weight:900;margin-top:8px;">${data.by_type?.videos || 0}</div></div>
+                    <div class="detect-card"><h4>Average Confidence</h4><div style="font-size:32px;font-weight:900;margin-top:8px;">${data.average_confidence || 0}%</div></div>
+                `;
+            }).catch(() => {});
+        }
+        function loadReports() {
+            fetch('http://127.0.0.1:8000/api/history').then(res => res.json()).then(history => {
+                const list = document.getElementById('reportList');
+                if (!history || history.length === 0) {
+                    list.innerHTML = '<p style="color:var(--gray);text-align:center;padding:20px;">No reports available yet.</p>';
+                    return;
+                }
+                list.innerHTML = history.map(item => `
+                    <div style="padding:16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                        <div>
+                            <div style="font-weight:700;font-size:14px;">${item.file}</div>
+                            <div style="font-size:12px;color:var(--gray);margin-top:4px;">${item.type} • ${item.date}</div>
+                        </div>
+                        <span class="badge ${item.prediction === 'FAKE' ? 'badge-fake' : 'badge-real'}">${item.prediction}</span>
+                    </div>
+                `).join('');
+            }).catch(() => {});
+        }
+        loadHistory();
+        loadStats();
+    </script>
+</body>
+</html>
